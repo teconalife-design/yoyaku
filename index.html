@@ -304,6 +304,13 @@ body{font-size:17px}
 .gmsg b{color:var(--priv);margin-right:8px}
 .gtoday{margin-top:8px;font-size:13.5px;color:var(--accent);font-weight:700}
 @media (max-width:380px){ .gtime{font-size:34px} .gmsg{font-size:14px} }
+/* ---- バックアップのお知らせ（赤） ---- */
+.banner.red{background:#fdecea;color:#a12a1e;border:1.5px solid #e8a39b;flex-direction:column;align-items:stretch;gap:10px}
+.banner.red b{font-size:15px}
+.banner.red .bsub{font-size:13px;margin-top:2px}
+.banner.red ol{margin:6px 0 0;padding-left:20px;font-size:13.5px;line-height:1.6}
+.banner.red button{flex:none;border:0;background:#c0392b;color:#fff;border-radius:10px;padding:11px 10px;font-weight:800;font-size:15px;text-decoration:none;width:100%}
+@media (prefers-color-scheme: dark){ .banner.red{background:#3d2220;color:#ffb3a8;border-color:#7a3a33} .banner.red button{background:#ff8a7a;color:#2a0f0c} }
 </style>
 </head>
 <body class="locked">
@@ -658,7 +665,7 @@ body{font-size:17px}
     var out = {settings:{
       open: sTime(s.open)||D.open, close: sTime(s.close)||D.close, step: sOne(+s.step,[15,30,60],30),
       closed: sArr(s.closed).map(Number).filter(function(x){return x>=0&&x<=6&&x===Math.floor(x)}),
-      lockMin: sOne(+s.lockMin,[1,3,5,15],3), greet: s.greet!==false, m1: !!s.m1,
+      lockMin: sOne(+s.lockMin,[1,3,5,15],3), greet: s.greet!==false, m1: !!s.m1, since: sDate(s.since), lastBackup: sDate(s.lastBackup),
       menus: (Array.isArray(s.menus)?s.menus:D.menus).map(function(m){ m=m||{}; return {name:sStr(m.name,40), min:sNum(m.min,0,1440), price:sNum(m.price,0,10000000)}; }).filter(function(m){return m.name}).slice(0,100),
       freee: {acct:sStr(f.acct,60)||"売上高", tax:sStr(f.tax,60)||"課税売上10%", daily:!!f.daily, withName:!!f.withName, pays:pays}
     }};
@@ -690,6 +697,7 @@ body{font-size:17px}
       ["ヒート","STムーヴ"].forEach(function(n){ if(names.indexOf(n)<0) state.settings.menus.splice(at,0,{name:n,min:0,price:0}); });
       state.settings.m1 = true;
     }
+    if(!state.settings.since) state.settings.since = today;   // 使い始めた日
     linkCustomers();
   }
   function writeVault(key, meta, snap){
@@ -868,6 +876,12 @@ body{font-size:17px}
 
   /* ---------- 描画 ---------- */
   function $(id){return document.getElementById(id)}
+  function daysSince(d){ return Math.floor((parseYmd(today) - parseYmd(d)) / 86400000); }
+  function backupDue(){
+    var hasData = state.bookings.length || state.customers.length;
+    var base = state.settings.lastBackup || state.settings.since;
+    return !!(hasData && base && daysSince(base) >= 7);
+  }
   function renderBanner(){
     var el = $("banner");
     if(weakNow){
@@ -875,6 +889,13 @@ body{font-size:17px}
       $("bWeak").onclick = function(){ openSettings(); setTimeout(function(){ var s=$("setSheet"); s.scrollTop = $("pinForm").offsetTop-80; $("cpOld").focus(); },50); };
     } else if(!storageOK){
       el.innerHTML = '<div class="banner">この開き方ではデータを保存できません。Safariで開き「ホーム画面に追加」してお使いください。</div>';
+    } else if(backupDue()){
+      var last = state.settings.lastBackup;
+      el.innerHTML = '<div class="banner red"><div><b>1週間に一度はバックアップを取ってください</b>'+
+        '<div class="bsub">'+(last ? "前回のバックアップ："+fmtD(last)+"（"+daysSince(last)+"日前）" : "まだバックアップを取っていません")+'</div>'+
+        '</div>'+
+        '<button id="bBackup">今すぐバックアップ</button></div>';
+      $("bBackup").onclick = function(){ openSettings(); setTimeout(function(){ var s=$("setSheet"); s.scrollTop = $("exportBtn").offsetTop-120; $("exportBtn").click(); },80); };
     } else if(state.bookings.length===0){
       el.innerHTML = '<div class="banner"><span>まだ予約がありません。右下の「＋ 予約を追加」から登録できます。</span><button id="bSample">見本を入れる</button></div>';
       $("bSample").onclick = addSamples;
@@ -1292,18 +1313,18 @@ body{font-size:17px}
   function csvCell(v){ v = String(v==null?"":v); if(/^[=+\-@\t\r]/.test(v) && !/^-?\d+$/.test(v)) v = "'"+v; return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
   // iPhoneでは共有シート（「"ファイル"に保存」）を優先し、使えなければダウンロード
   var pendingFile = null;
-  function deliverFile(blob, name, msg){
+  function deliverFile(blob, name, msg, done){
     var file = null; try{ file = new File([blob], name, {type: blob.type}); }catch(e){}
     function download(){
       var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
       document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);
-      toast(msg);
+      toast(msg); if(done) done();
     }
     try{
       if(file && navigator.canShare && navigator.canShare({files:[file]})){
-        navigator.share({files:[file]}).then(function(){ toast(msg); }).catch(function(err){
+        navigator.share({files:[file]}).then(function(){ toast(msg); if(done) done(); }).catch(function(err){
           if(err && err.name==="AbortError") return;   // 自分で閉じた
-          pendingFile = {blob:blob, name:name, msg:msg}; showReady();   // 時間切れなどは、もう一度押してもらう
+          pendingFile = {blob:blob, name:name, msg:msg, done:done}; showReady();   // 時間切れなどは、もう一度押してもらう
         });
         return;
       }
@@ -1314,8 +1335,8 @@ body{font-size:17px}
     var inSales = !$("salesView").hidden && !$("setSheet").classList.contains("open");
     $(inSales ? "readyBox2" : "readyBox").classList.add("open");
   }
-  $("readyBtn2").onclick = function(){ var f = pendingFile; pendingFile = null; $("readyBox2").classList.remove("open"); if(f) deliverFile(f.blob, f.name, f.msg); };
-  $("readyBtn").onclick = function(){ var f = pendingFile; pendingFile = null; $("readyBox").classList.remove("open"); if(f) deliverFile(f.blob, f.name, f.msg); };
+  $("readyBtn2").onclick = function(){ var f = pendingFile; pendingFile = null; $("readyBox2").classList.remove("open"); if(f) deliverFile(f.blob, f.name, f.msg, f.done); };
+  $("readyBtn").onclick = function(){ var f = pendingFile; pendingFile = null; $("readyBox").classList.remove("open"); if(f) deliverFile(f.blob, f.name, f.msg, f.done); };
   function exportFreee(){
     var y = +$("yYear").value, m = +$("yMonth").value, f = state.settings.freee, list = salesIn(y,m)
       .sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time)});
@@ -1498,7 +1519,7 @@ body{font-size:17px}
     var menus = Array.prototype.map.call($("sMenus").querySelectorAll(".menu-row"),function(r){var i=r.querySelectorAll("input");return {name:i[0].value.trim(),min:+i[1].value||0,price:+i[2].value||0}}).filter(function(m){return m.name});
     var pays = {}; Array.prototype.forEach.call($("sPays").querySelectorAll("input"),function(i){pays[i.dataset.p]=i.value.trim()});
     var fr = {acct:$("sAcct").value.trim()||"売上高", tax:$("sTax").value.trim()||"課税売上10%", daily:$("sDaily").checked, withName:$("sName").checked, pays:pays};
-    state.settings = {open:o, close:c, step:+$("sStep").value, closed:tmpClosed.slice(), menus:menus, freee:fr, lockMin:+$("sLock").value||3, greet:$("sGreet").checked, m1:true};
+    state.settings = {open:o, close:c, step:+$("sStep").value, closed:tmpClosed.slice(), menus:menus, freee:fr, lockMin:+$("sLock").value||3, greet:$("sGreet").checked, m1:true, since:state.settings.since, lastBackup:state.settings.lastBackup};
     save(); closeSheets(); renderAll(); toast("設定を保存しました");
   };
   $("saveSet2").onclick = function(){ $("saveSet").onclick(); };
@@ -1508,7 +1529,8 @@ body{font-size:17px}
     var file = {type:"salon-yoyaku-backup", v:1, salt:vaultMeta.salt, iter:vaultMeta.iter, iv:o.iv, ct:o.ct};
     var blob = new Blob([JSON.stringify(file)],{type:"application/json"});
     // 暗号化に時間がかかるため、準備ができたらボタンを押して保存してもらう（iPhoneの決まりで、ボタン操作が必要）
-    pendingFile = {blob:blob, name:"サロン予約アプリ_バックアップ_"+today+".json", msg:"暗号化して書き出しました（写真"+ph.length+"枚を含む）"};
+    pendingFile = {blob:blob, name:"サロン予約アプリ_バックアップ_"+today+".json", msg:"暗号化して書き出しました（写真"+ph.length+"枚を含む）",
+      done:function(){ state.settings.lastBackup = today; save(); renderBanner(); }};
     showReady();
     });
   }); };
