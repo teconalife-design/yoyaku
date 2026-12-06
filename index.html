@@ -274,6 +274,36 @@ body{font-size:17px}
   .day .n{font-size:16px;width:28px;height:28px;line-height:28px}
   .cnt{font-size:11.5px} .pcnt{font-size:10.5px}
 }
+/* ---- 施術の色 ---- */
+:root{ --c-cut:#3fb0e6; --c-color:#e0434b; --c-perm:#2e63d1; --c-straight:#f08322; --c-other:var(--accent); }
+@media (prefers-color-scheme: dark){ :root{ --c-cut:#5cc6f5; --c-color:#ff6b72; --c-perm:#6e97ff; --c-straight:#ffa04d; } }
+.svc-cut{--sc:var(--c-cut)} .svc-color{--sc:var(--c-color)} .svc-perm{--sc:var(--c-perm)} .svc-straight{--sc:var(--c-straight)} .svc-other{--sc:var(--c-other)}
+.card[class*="svc-"]{border-left:6px solid var(--sc);background:linear-gradient(90deg,color-mix(in srgb,var(--sc) 10%,var(--surface)) 0%,var(--surface) 55%)}
+.card.cancel{opacity:.55}
+.svc-tag{font-size:12px;font-weight:800;color:#fff;background:var(--sc);border-radius:6px;padding:1px 7px}
+.hist[class*="svc-"]{border-left:5px solid var(--sc)}
+.dots{display:flex;gap:2px;align-items:center;justify-content:center;min-height:9px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sc);display:block}
+.dots b{font-size:10px;color:var(--ink);font-weight:800;line-height:8px}
+.day.today .dots .dot{box-shadow:0 0 0 1px var(--surface)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;padding:8px 4px 4px;font-size:12.5px;color:var(--ink);font-weight:600}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dot{width:10px;height:10px}
+.dots{gap:3px;min-height:11px}
+.svc-cut .svc-tag,.svc-straight .svc-tag{color:#1b1020}
+@media (prefers-color-scheme: dark){ .svc-tag{color:#14101a !important} }
+@media (max-width:380px){ .dot{width:8px;height:8px} .dots{gap:2px} }
+/* ---- あいさつ ---- */
+.greet{margin-top:12px;border-radius:18px;padding:14px 16px 12px;background:linear-gradient(135deg,var(--accent-soft) 0%,var(--priv-soft) 100%);border:1px solid var(--gold-soft);box-shadow:0 2px 10px rgba(123,63,196,.06)}
+.gclock{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.gtime{font-size:40px;font-weight:300;line-height:1;letter-spacing:.02em;color:var(--ink)}
+.gsec{font-size:18px;color:var(--muted);margin-right:10px;min-width:2ch}
+.gdate{font-size:15px;color:var(--muted)}
+.gmsg{margin-top:10px;background:var(--surface);border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.6;color:var(--ink)}
+.gmsg b{color:var(--priv);margin-right:8px}
+.gtoday{margin-top:8px;font-size:13.5px;color:var(--accent);font-weight:700}
+@media (max-width:380px){ .gtime{font-size:34px} .gmsg{font-size:14px} }
 </style>
 </head>
 <body class="locked">
@@ -321,9 +351,20 @@ body{font-size:17px}
   </div>
 
   <section id="calView">
+    <div class="greet" id="greet" hidden>
+      <div class="gclock"><span class="gtime" id="gTime">--:--</span><span class="gsec" id="gSec"></span><span class="gdate" id="gDate"></span></div>
+      <div class="gmsg"><b id="gHello"></b><span id="gText"></span></div>
+      <div class="gtoday" id="gToday"></div>
+    </div>
     <div class="cal" style="margin-top:12px">
       <div class="dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div>
       <div class="grid" id="grid"></div>
+      <div class="legend" aria-label="施術の色">
+        <span><i style="background:var(--c-cut)"></i>カット</span>
+        <span><i style="background:var(--c-color)"></i>カラー・カラーカット</span>
+        <span><i style="background:var(--c-perm)"></i>パーマ</span>
+        <span><i style="background:var(--c-straight)"></i>サラ・STムーヴ・ヒート</span>
+      </div>
     </div>
     <div class="dayhead"><h2 id="dayTitle"></h2><span class="sum" id="daySum"></span><button class="addp" id="addPriv" type="button">＋ 予定</button></div>
     <div class="notime" id="noTime"></div>
@@ -445,6 +486,7 @@ body{font-size:17px}
     <div class="field"><label for="sOpen">開店時刻</label><input id="sOpen" type="time" step="60"></div>
     <div class="field"><label for="sClose">閉店時刻</label><input id="sClose" type="time" step="60"></div>
   </div>
+  <label class="check"><input type="checkbox" id="sGreet"> カレンダーの上に、時計とあいさつを表示する</label>
   <div class="field"><label for="sStep">予約枠の間隔</label>
     <select id="sStep"><option value="15">15分</option><option value="30">30分</option><option value="60">60分</option></select></div>
   <div class="field"><span class="lbl">定休日（押すとグレーになります）</span><div class="dow-pick" id="sClosed"></div></div>
@@ -574,7 +616,7 @@ body{font-size:17px}
       freee:{acct:"売上高", tax:"課税売上10%", daily:false, withName:false, pays:{"現金":"現金","カード":"","QR決済":"","その他":""}},
       menus:[
         {name:"カット",min:60,price:4400},{name:"カラー",min:90,price:6600},{name:"パーマ",min:120,price:8800},
-        {name:"縮毛矯正",min:180,price:16500},{name:"トリートメント",min:30,price:3300},{name:"ヘッドスパ",min:30,price:3300},
+        {name:"サラ",min:180,price:16500},{name:"STムーヴ",min:0,price:0},{name:"ヒート",min:0,price:0},{name:"トリートメント",min:30,price:3300},{name:"ヘッドスパ",min:30,price:3300},
         {name:"前髪カット",min:15,price:1100},{name:"セット",min:45,price:4400}
       ]},
     bookings:[], customers:[], todos:[]
@@ -616,7 +658,7 @@ body{font-size:17px}
     var out = {settings:{
       open: sTime(s.open)||D.open, close: sTime(s.close)||D.close, step: sOne(+s.step,[15,30,60],30),
       closed: sArr(s.closed).map(Number).filter(function(x){return x>=0&&x<=6&&x===Math.floor(x)}),
-      lockMin: sOne(+s.lockMin,[1,3,5,15],3),
+      lockMin: sOne(+s.lockMin,[1,3,5,15],3), greet: s.greet!==false, m1: !!s.m1,
       menus: (Array.isArray(s.menus)?s.menus:D.menus).map(function(m){ m=m||{}; return {name:sStr(m.name,40), min:sNum(m.min,0,1440), price:sNum(m.price,0,10000000)}; }).filter(function(m){return m.name}).slice(0,100),
       freee: {acct:sStr(f.acct,60)||"売上高", tax:sStr(f.tax,60)||"課税売上10%", daily:!!f.daily, withName:!!f.withName, pays:pays}
     }};
@@ -639,6 +681,15 @@ body{font-size:17px}
   }
   function normalize(){
     state = sanitize(state);
+    if(!state.settings.m1){   // 1回だけ：「縮毛矯正」を「サラ」に変え、「STムーヴ」「ヒート」を追加
+      var ren = function(n){ return normName(n)==="縮毛矯正" ? "サラ" : n; };
+      state.settings.menus.forEach(function(m){ m.name = ren(m.name); });
+      state.bookings.forEach(function(b){ b.menus = (b.menus||[]).map(ren); });
+      var names = state.settings.menus.map(function(m){return normName(m.name)});
+      var at = names.indexOf("サラ"); at = at<0 ? state.settings.menus.length : at+1;
+      ["ヒート","STムーヴ"].forEach(function(n){ if(names.indexOf(n)<0) state.settings.menus.splice(at,0,{name:n,min:0,price:0}); });
+      state.settings.m1 = true;
+    }
     linkCustomers();
   }
   function writeVault(key, meta, snap){
@@ -723,7 +774,7 @@ body{font-size:17px}
   function unlocked(){
     $("lkPin").value = ""; $("lkPin2").value = ""; busy(false);
     document.body.classList.remove("locked"); $("lock").hidden = true;
-    lastAct = Date.now(); renderAll();
+    lastAct = Date.now(); renderAll(); startGreet();
     if(pendingDraft){ var d = pendingDraft; pendingDraft = null; save(); try{ restoreDraft(d); }catch(e){} }   // 戻したら保存済みの下書きは消す
     try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   }
@@ -833,14 +884,17 @@ body{font-size:17px}
     $("title").textContent = viewY+"年"+(viewM+1)+"月";
     var first = new Date(viewY,viewM,1), start = new Date(viewY,viewM,1-first.getDay());
     var counts = {};
-    state.bookings.forEach(function(b){ if(b.status!=="cancel") counts[b.date]=(counts[b.date]||0)+1 });
+    var dots = {};
+    state.bookings.slice().sort(function(a,b){return toMin(a.time)-toMin(b.time)}).forEach(function(b){
+      if(b.status==="cancel") return; counts[b.date]=(counts[b.date]||0)+1; (dots[b.date]=dots[b.date]||[]).push(svc(b).k);
+    });
     var pc = {}; state.todos.forEach(function(t){ if(!t.done) pc[t.date]=(pc[t.date]||0)+1 });
     var html = "";
     for(var i=0;i<42;i++){
       var d = new Date(start.getFullYear(),start.getMonth(),start.getDate()+i), k = ymd(d), w = d.getDay();
       if(i===35 && d.getMonth()!==viewM) break;
       var cls = "day"+(d.getMonth()!==viewM?" out":"")+(w===0?" sun":"")+(w===6?" sat":"")+(k===today?" today":"")+(k===selDate?" sel":"")+(state.settings.closed.indexOf(w)>=0?" closed":"");
-      html += '<button class="'+cls+'" data-d="'+k+'" aria-label="'+(d.getMonth()+1)+'月'+d.getDate()+'日 予約'+(counts[k]||0)+'件"><span class="n">'+d.getDate()+'</span><span class="cnt">'+(counts[k]?counts[k]+"件":"")+'</span><span class="pcnt">'+(pc[k]?"予定"+pc[k]:"")+'</span></button>';
+      html += '<button class="'+cls+'" data-d="'+k+'" aria-label="'+(d.getMonth()+1)+'月'+d.getDate()+'日 予約'+(counts[k]||0)+'件"><span class="n">'+d.getDate()+'</span><span class="dots">'+(dots[k]||[]).slice(0,4).map(function(c){return '<i class="dot svc-'+c+'"></i>'}).join("")+((dots[k]||[]).length>4?'<b>+'+((dots[k]||[]).length-4)+'</b>':"")+'</span><span class="cnt">'+(counts[k]?counts[k]+"件":"")+'</span><span class="pcnt">'+(pc[k]?"予定"+pc[k]:"")+'</span></button>';
     }
     $("grid").innerHTML = html;
   }
@@ -876,14 +930,25 @@ body{font-size:17px}
   function busyAt(list,m){
     return list.some(function(b){ if(b.status==="cancel")return false; var s=toMin(b.time); return s<m && m<s+(+b.dur||0) });
   }
+  /* 施術の色：サラ・STムーヴ・ヒート ＞ パーマ ＞ カラー ＞ カット の順に、いちばん大きい施術の色にする */
+  function svc(b){
+    var ms = (b.menus||[]).map(normName).join(" ");
+    var og = ms.match(/サラ|ST\s*ムー[ヴブ]|ヒート|縮毛/i);
+    if(og) return {k:"straight", label: /縮毛/.test(og[0]) ? "サラ" : og[0].replace(/\s+/g,"").replace(/^st/i,"ST")};
+    if(/パーマ/.test(ms)) return {k:"perm", label:"パーマ"};
+    if(/カラー/.test(ms)) return {k:"color", label:/カット/.test(ms)?"カラーカット":"カラー"};
+    if(/カット/.test(ms)) return {k:"cut", label:"カット"};
+    return {k:"other", label:""};
+  }
   function card(b,ov){
+    var sv = svc(b);
     var end = toHM(toMin(b.time)+(+b.dur||0));
     var st = {booked:"予約",done:"来店済",cancel:"キャンセル"}[b.status||"booked"];
     var chips = (b.menus||[]).map(function(m){return '<span class="chip">'+esc(m)+'</span>'}).join("");
     var meta = [b.staff?"担当 "+esc(b.staff):"", b.tel?esc(b.tel):"", yen(b.price)+(b.price&&b.pay&&b.pay!=="現金"?"（"+esc(b.pay)+"）":"")].filter(Boolean).join(" ・ ");
     var stc = sOne(b.status,["booked","done","cancel"],"booked");
-    return '<button class="card '+stc+(ov[b.id]?" overlap":"")+'" data-id="'+esc(b.id)+'">'+
-      '<div class="row1"><span class="time">'+esc(b.time)+'–'+end+'</span><span class="pill '+stc+'">'+st+'</span>'+(ov[b.id]?'<span class="pill warn">時間が重複</span>':"")+'</div>'+
+    return '<button class="card svc-'+sv.k+' '+stc+(ov[b.id]?" overlap":"")+'" data-id="'+esc(b.id)+'">'+
+      '<div class="row1"><span class="time">'+esc(b.time)+'–'+end+'</span>'+(sv.label?'<span class="svc-tag">'+sv.label+'</span>':"")+'<span class="pill '+stc+'">'+st+'</span>'+(ov[b.id]?'<span class="pill warn">時間が重複</span>':"")+'</div>'+
       '<div class="name">'+esc(b.name)+' 様</div>'+(chips?'<div class="chips">'+chips+'</div>':"")+
       (meta?'<div class="meta">'+meta+'</div>':"")+(b.memo?'<div class="meta">📝 '+esc(b.memo)+'</div>':"")+'</button>';
   }
@@ -943,7 +1008,7 @@ body{font-size:17px}
     var all = state.bookings.filter(function(b){return b.customerId===c.id && b.status!=="cancel"}).sort(function(a,b){return (b.date+b.time).localeCompare(a.date+a.time)});
     $("kHist").innerHTML = all.length ? all.map(function(b){
       var fut = b.status==="booked";
-      return '<button class="hist" data-id="'+esc(b.id)+'"><b>'+fmtD(b.date)+' '+esc(b.time)+(fut?' <span class="pill booked">予約</span>':'')+'</b>'+
+      return '<button class="hist svc-'+svc(b).k+'" data-id="'+esc(b.id)+'"><b>'+fmtD(b.date)+' '+esc(b.time)+(fut?' <span class="pill booked">予約</span>':'')+'</b>'+
         '<span>'+esc((b.menus||[]).join("・")||"メニュー未入力")+(b.staff?' ・ 担当 '+esc(b.staff):"")+(b.price?' ・ '+yen(b.price):"")+'</span>'+
         (b.chem?'<span class="m">薬剤：'+esc(b.chem)+'</span>':"")+(b.memo?'<span class="m">メモ：'+esc(b.memo)+'</span>':"")+'</button>';
     }).join("") : '<p class="hint">まだ記録がありません。</p>';
@@ -1119,7 +1184,72 @@ body{font-size:17px}
   $("tdOpen").onclick=function(){tdAll=false;this.setAttribute("aria-pressed","true");$("tdAll").setAttribute("aria-pressed","false");renderTodo()};
   $("tdAll").onclick=function(){tdAll=true;this.setAttribute("aria-pressed","true");$("tdOpen").setAttribute("aria-pressed","false");renderTodo()};
 
-  function renderAll(){ renderBanner(); renderCal(); renderDay(); if(!$("searchView").hidden) renderSearch(); if(!$("salesView").hidden) renderSales(); if(!$("todoView").hidden) renderTodo(); }
+  /* ---------- 1日のはじまりのあいさつ ---------- */
+  var CHEERS = [
+    "今日も一日、一緒に頑張りましょう！",
+    "あなたの技術で、今日も誰かが笑顔になります。",
+    "ひとりひとりのお客さまに、いつもの丁寧さで。",
+    "鏡の前の「わぁ」が、今日もたくさん聞けますように。",
+    "深呼吸してスタート。今日もいい一日になりますよ。",
+    "手は休めても大丈夫。お水もしっかり飲んでくださいね。",
+    "今日の仕上がりも、きっと素敵になります。",
+    "小さな気づかいが、お客さまの大きな安心になります。",
+    "がんばりすぎず、自分のペースでいきましょう。",
+    "あなたに会いに来るお客さまがいます。自信を持って！",
+    "今日もハサミと笑顔で、最高の時間を。",
+    "うまくいかない日があっても大丈夫。積み重ねは裏切りません。",
+    "姿勢をのばして、肩の力をぬいて。いい一日に。",
+    "お客さまの「また来ます」が、いちばんのごほうびですね。",
+    "昨日の自分より、ほんの少しだけ前へ。",
+    "今日のひと工夫が、明日の得意になります。",
+    "休憩もお仕事のうち。ちゃんと休んでくださいね。",
+    "髪がきれいになると、心まで軽くなります。今日もその力を。",
+    "あわてず、丁寧に、楽しんで。",
+    "今日もあなたらしいスタイルで、いってらっしゃい！",
+    "いつも頑張っているあなたを、ちゃんと見ていますよ。",
+    "ひとつひとつの予約が、信頼のあかしです。",
+    "笑顔は伝わります。まずは自分がにっこり。",
+    "今日のお客さまとの出会いを、楽しみましょう。",
+    "手荒れ対策も忘れずに。その手は大切な道具です。",
+    "完璧じゃなくて大丈夫。心をこめれば伝わります。",
+    "今日もたくさんの「ありがとう」が届きますように。",
+    "がんばった一日の終わりには、自分にもごほうびを。",
+    "新しい挑戦は、いつだって今日から始められます。",
+    "あなたの「いらっしゃいませ」で、お店が明るくなります。",
+    "今日もいい風が吹いています。いきましょう！"
+  ];
+  function helloWord(hh){ return hh<4 ? "遅くまでお疲れさまです。" : hh<11 ? "おはようございます。" : hh<17 ? "こんにちは。" : "こんばんは。"; }
+  var greetTimer = null, greetDay = "";
+  function renderGreet(){
+    var on = state && state.settings && state.settings.greet!==false;
+    $("greet").hidden = !on; if(!on) return;
+    var n = new Date(), hh = n.getHours();
+    $("gTime").textContent = pad(hh)+":"+pad(n.getMinutes());
+    $("gSec").textContent = pad(n.getSeconds());
+    var key = ymd(n);
+    if(key !== greetDay){   // 日付が変わったときだけ、言葉を入れ替える
+      greetDay = key;
+      $("gDate").textContent = n.getFullYear()+"年"+(n.getMonth()+1)+"月"+n.getDate()+"日（"+DOW[n.getDay()]+"）";
+      var start = new Date(n.getFullYear(),0,0), doy = Math.floor((n-start)/86400000);
+      $("gText").textContent = CHEERS[(doy + n.getFullYear()) % CHEERS.length];
+    }
+    $("gHello").textContent = helloWord(hh);
+    var todayList = state.bookings.filter(function(b){return b.date===key && b.status!=="cancel"});
+    var todo = state.todos.filter(function(t){return t.date===key && !t.done}).length;
+    var parts = [];
+    if(todayList.length){ var next = todayList.filter(function(b){return b.status==="booked" && toMin(b.time) >= hh*60+n.getMinutes()}).sort(function(a,b){return toMin(a.time)-toMin(b.time)})[0];
+      parts.push("今日のご予約 "+todayList.length+"件"+(next ? "（次は "+next.time+" "+next.name+"様）" : "")); }
+    else parts.push("今日のご予約はまだありません");
+    if(todo) parts.push("やること "+todo+"件");
+    $("gToday").textContent = parts.join(" ・ ");
+  }
+  function startGreet(){
+    renderGreet();
+    if(greetTimer) clearInterval(greetTimer);
+    greetTimer = setInterval(function(){ if(!document.hidden && cryptoKey && !$("calView").hidden) renderGreet(); }, 1000);
+  }
+
+  function renderAll(){ renderGreet(); renderBanner(); renderCal(); renderDay(); if(!$("searchView").hidden) renderSearch(); if(!$("salesView").hidden) renderSales(); if(!$("todoView").hidden) renderTodo(); }
 
   /* ---------- 売上・申告 ---------- */
   var PAYS = ["現金","カード","QR決済","その他"];
@@ -1350,7 +1480,7 @@ body{font-size:17px}
     var s = state.settings; $("sOpen").value=s.open; $("sClose").value=s.close; $("sStep").value=String(s.step);
     tmpClosed = s.closed.slice(); renderDowPick();
     $("sMenus").innerHTML = s.menus.map(menuRow).join("");
-    $("sLock").value = String(s.lockMin||3); $("impBox").classList.remove("open"); $("readyBox").classList.remove("open");
+    $("sGreet").checked = s.greet!==false; $("sLock").value = String(s.lockMin||3); $("impBox").classList.remove("open"); $("readyBox").classList.remove("open");
     $("sampleDel").hidden = !hasSamples();
     var f = s.freee; $("sAcct").value=f.acct; $("sTax").value=f.tax; $("sDaily").checked=!!f.daily; $("sName").checked=!!f.withName;
     $("sPays").innerHTML = PAYS.map(function(p){return '<div class="pay-row"><label for="sPay'+p+'">'+p+'</label><input id="sPay'+p+'" data-p="'+p+'" value="'+esc(f.pays[p]||"")+'" placeholder="空欄＝未決済"></div>'}).join("");
@@ -1368,7 +1498,7 @@ body{font-size:17px}
     var menus = Array.prototype.map.call($("sMenus").querySelectorAll(".menu-row"),function(r){var i=r.querySelectorAll("input");return {name:i[0].value.trim(),min:+i[1].value||0,price:+i[2].value||0}}).filter(function(m){return m.name});
     var pays = {}; Array.prototype.forEach.call($("sPays").querySelectorAll("input"),function(i){pays[i.dataset.p]=i.value.trim()});
     var fr = {acct:$("sAcct").value.trim()||"売上高", tax:$("sTax").value.trim()||"課税売上10%", daily:$("sDaily").checked, withName:$("sName").checked, pays:pays};
-    state.settings = {open:o, close:c, step:+$("sStep").value, closed:tmpClosed.slice(), menus:menus, freee:fr, lockMin:+$("sLock").value||3};
+    state.settings = {open:o, close:c, step:+$("sStep").value, closed:tmpClosed.slice(), menus:menus, freee:fr, lockMin:+$("sLock").value||3, greet:$("sGreet").checked, m1:true};
     save(); closeSheets(); renderAll(); toast("設定を保存しました");
   };
   $("saveSet2").onclick = function(){ $("saveSet").onclick(); };
@@ -1439,11 +1569,11 @@ body{font-size:17px}
     state.bookings = state.bookings.concat([
       mk("山田 花子",base(0),"10:00",["カット","カラー"],150,11000,"佐藤","前回 7トーン アッシュ","090-1111-2222"),
       mk("鈴木 一郎",base(0),"13:00",["カット"],60,4400,"佐藤","襟足は刈り上げ"),
-      mk("田中 美咲",base(0),"14:30",["縮毛矯正","トリートメント"],210,19800,"高橋","前髪は弱め"),
+      mk("田中 美咲",base(0),"14:30",["サラ","トリートメント"],210,19800,"高橋","前髪は弱め"),
       mk("高木 さくら",base(1),"11:00",["パーマ"],120,8800,"高橋",""),
       mk("伊藤 健",base(3),"17:00",["カット","ヘッドスパ"],90,7700,"佐藤","")
     ]);
-    [[-1,"10:00","カット",60,4400,"現金"],[-1,"14:00","カラー",90,6600,"カード"],[-3,"11:00","パーマ",120,8800,"QR決済"],[-8,"13:00","カット",60,4400,"現金"],[-15,"10:30","縮毛矯正",180,16500,"カード"],[-30,"15:00","カット",60,4400,"現金"]].forEach(function(r,i){
+    [[-1,"10:00","カット",60,4400,"現金"],[-1,"14:00","カラー",90,6600,"カード"],[-3,"11:00","パーマ",120,8800,"QR決済"],[-8,"13:00","カット",60,4400,"現金"],[-15,"10:30","サラ",180,16500,"カード"],[-30,"15:00","カット",60,4400,"現金"]].forEach(function(r,i){
       var x = mk(["山田 花子","中村 葵","加藤 翔","吉田 舞","山本 蓮","佐々木 凛"][i],base(r[0]),r[1],[r[2]],r[3],r[4],"佐藤","");
       if(i===0){ x.menus=["カラー"]; x.chem="ノンジアミン 7Br 40g + 6% 40g"; } x.status="done"; x.pay=r[5]; state.bookings.push(x);
     });
