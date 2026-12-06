@@ -1,5 +1,5 @@
 // オフライン用：アプリの画面を端末に保存し、通信がなくても開けるようにする
-var CACHE = "salon-yoyaku-v16";
+var CACHE = "salon-yoyaku-v17";
 var FILES = ["./", "index.html", "manifest.json", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", function (e) {
