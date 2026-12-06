@@ -104,7 +104,10 @@ header .icon-btn{min-width:38px;padding:0 8px}
 .field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
 .field label,.lbl{font-size:13px;color:var(--muted);font-weight:600}
 .field input,.field select,.field textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;width:100%;font-size:16px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.three{grid-template-columns:repeat(3,minmax(0,1fr)) !important}
+.field{min-width:0}
+.field input[type="date"],.field input[type="time"]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:48px;text-align:left}
 .menu-pick{display:flex;flex-wrap:wrap;gap:6px}
 .menu-pick button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-size:14px}
 .menu-pick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
@@ -120,7 +123,7 @@ header .icon-btn{min-width:38px;padding:0 8px}
 .history{font-size:13px;color:var(--muted);background:var(--bg);border-radius:10px;padding:8px 10px;margin:-4px 0 12px;display:none}
 .list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .menu-row{display:grid;grid-template-columns:1fr 84px 92px 40px;gap:6px;align-items:center;margin-bottom:6px}
-.menu-row input{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;width:100%;font-size:15px}
+.menu-row input{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;width:100%;font-size:16px;min-width:0}
 .dow-pick{display:flex;gap:4px}
 .dow-pick button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 0;font-size:14px}
 .dow-pick button[aria-pressed="true"]{background:var(--no);color:#fff;border-color:var(--no)}
@@ -189,7 +192,7 @@ body.hide-now .shield{display:block}
 .check{display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:12px}
 .check input{width:20px;height:20px}
 .pay-row{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;margin-bottom:6px;font-size:14px}
-.pay-row input{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;width:100%;font-size:15px}
+.pay-row input{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;width:100%;font-size:16px;min-width:0}
 .confirm .actions{margin-top:10px}
 /* ---- アイコンに合わせた仕上げ ---- */
 header{border-bottom:1px solid var(--gold-soft);margin-bottom:4px}
@@ -254,6 +257,23 @@ body{font-size:17px}
 .day .n{font-size:18px}
 .cnt{font-size:13px}
 .pcnt{font-size:12px}
+/* ---- 小さい画面（iPhone SEや「拡大表示」）でも崩れないように ---- */
+.tabs button{white-space:nowrap;overflow:hidden;text-overflow:clip}
+.tbl th{white-space:nowrap}
+@media (max-width:380px){
+  .wrap{padding:0 12px 120px}
+  header{gap:4px}
+  header h1{font-size:16px}
+  header .icon-btn{min-width:34px;height:36px;padding:0 6px}
+  .today-btn{font-size:14px}
+  .tabs{gap:4px}
+  .tabs button{font-size:12.5px;padding:9px 0;letter-spacing:-.02em}
+  .menu-row{grid-template-columns:minmax(0,1fr) 52px 82px 32px;gap:4px}
+  .menu-row input{padding:8px 6px}
+  .tbl th,.tbl td{padding:8px 6px;font-size:13px}
+  .day .n{font-size:16px;width:28px;height:28px;line-height:28px}
+  .cnt{font-size:11.5px} .pcnt{font-size:10.5px}
+}
 </style>
 </head>
 <body class="locked">
@@ -327,6 +347,10 @@ body{font-size:17px}
     <div class="big"><div><span>売上合計（来店済）</span><b id="yTotal">¥0</b></div><div><span>来店数</span><b id="yCount">0件</b></div></div>
     <div style="overflow-x:auto"><table class="tbl" id="yTable"></table></div>
     <div class="actions" style="margin-top:14px"><button type="button" class="btn primary" id="csvBtn">freee用ファイルを書き出す</button></div>
+    <div class="confirm" id="readyBox2">
+      ファイルの準備ができました。下のボタンを押して、「"ファイル"に保存」を選んでください。
+      <div class="actions"><button type="button" class="btn primary" id="readyBtn2">保存する</button></div>
+    </div>
     <p class="hint">「来店済」にした予約だけが売上になります。書き出したファイルは、freee会計の「取引のインポート」から取り込めます。取り込む前に、freeeの画面で内容を必ず確認してください。このファイルは暗号化されないので、取り込んだら削除してください。勘定科目や口座名は「⚙︎ 設定」の「freee連携」で変えられます。</p>
   </section>
 
@@ -353,12 +377,12 @@ body{font-size:17px}
     <div class="field"><label for="fTel">電話番号</label><input id="fTel" type="tel" inputmode="tel" placeholder="例: 090-1234-5678"></div>
     <div class="two">
       <div class="field"><label for="fDate">日付</label><input id="fDate" type="date" required></div>
-      <div class="field"><label for="fTime">開始時刻</label><input id="fTime" type="time" step="900" required></div>
+      <div class="field"><label for="fTime">開始時刻</label><input id="fTime" type="time" step="60" required></div>
     </div>
     <div class="field"><span class="lbl">メニュー（複数選択できます）</span><div class="menu-pick" id="fMenus"></div></div>
     <div class="two">
-      <div class="field"><label for="fDur">所要時間（分）</label><input id="fDur" type="number" inputmode="numeric" min="5" step="5"></div>
-      <div class="field"><label for="fPrice">料金（円）</label><input id="fPrice" type="number" inputmode="numeric" min="0" step="100"></div>
+      <div class="field"><label for="fDur">所要時間（分）</label><input id="fDur" type="number" inputmode="numeric" min="0" step="1"></div>
+      <div class="field"><label for="fPrice">料金（円）</label><input id="fPrice" type="number" inputmode="numeric" min="0" step="1"></div>
     </div>
     <div class="warnline" id="fWarn"></div>
     <div class="field"><label for="fStaff">担当</label><input id="fStaff" placeholder="例: 佐藤"></div>
@@ -397,8 +421,8 @@ body{font-size:17px}
     <div class="field"><label for="pName">タイトル</label><input id="pName" required autocomplete="off" placeholder="例: 材料の発注、歯医者、子どもの迎え"></div>
     <div class="field"><label for="pDate">日付</label><input id="pDate" type="date" required></div>
     <div class="two">
-      <div class="field"><label for="pStart">開始時刻（なしでもOK）</label><input id="pStart" type="time" step="900"></div>
-      <div class="field"><label for="pEnd">終了時刻</label><input id="pEnd" type="time" step="900"></div>
+      <div class="field"><label for="pStart">開始時刻（なしでもOK）</label><input id="pStart" type="time" step="60"></div>
+      <div class="field"><label for="pEnd">終了時刻</label><input id="pEnd" type="time" step="60"></div>
     </div>
     <div class="warnline" id="pWarn"></div>
     <div class="field"><label for="pMemo">メモ</label><textarea id="pMemo" rows="2"></textarea></div>
@@ -418,8 +442,8 @@ body{font-size:17px}
 <div class="sheet" id="setSheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <h3><span id="setTitle">設定</span><button class="icon-btn" id="closeSet" aria-label="閉じる">✕</button></h3>
   <div class="two">
-    <div class="field"><label for="sOpen">開店時刻</label><input id="sOpen" type="time" step="1800"></div>
-    <div class="field"><label for="sClose">閉店時刻</label><input id="sClose" type="time" step="1800"></div>
+    <div class="field"><label for="sOpen">開店時刻</label><input id="sOpen" type="time" step="60"></div>
+    <div class="field"><label for="sClose">閉店時刻</label><input id="sClose" type="time" step="60"></div>
   </div>
   <div class="field"><label for="sStep">予約枠の間隔</label>
     <select id="sStep"><option value="15">15分</option><option value="30">30分</option><option value="60">60分</option></select></div>
@@ -462,6 +486,10 @@ body{font-size:17px}
     <label class="btn ghost" for="importFile" style="text-align:center">データを読み込む</label>
     <input type="file" id="importFile" accept="application/json,.json" hidden>
   </div>
+  <div class="confirm" id="readyBox">
+    ファイルの準備ができました。下のボタンを押して、「"ファイル"に保存」を選んでください。
+    <div class="actions"><button type="button" class="btn primary" id="readyBtn">保存する</button></div>
+  </div>
   <div class="confirm" id="impBox">
     <label for="impPin" class="lbl">このバックアップを書き出したときの暗証番号</label>
     <input id="impPin" type="password" autocomplete="off" style="width:100%;margin-top:6px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px">
@@ -469,6 +497,7 @@ body{font-size:17px}
     <div class="actions"><button type="button" class="btn ghost" id="impNo">やめる</button><button type="button" class="btn primary" id="impYes">読み込む</button></div>
   </div>
   <div class="actions"><button type="button" class="btn ghost" id="sampleBtn">見本の予約を入れてみる</button></div>
+  <div class="actions"><button type="button" class="btn danger" id="sampleDel" hidden>見本のデータをすべて消す</button></div>
 </div>
 
 <!-- カルテ -->
@@ -867,7 +896,7 @@ body{font-size:17px}
   function custByName(n){ return custsByName(n)[0]; }
   function linkCustomers(){ // 予約とカルテを結びつける（古いデータ用）
     state.bookings.forEach(function(b){
-      if(b.customerId && custById(b.customerId)) return;
+      if(b.customerId==="none" || (b.customerId && custById(b.customerId))) return;
       var c = custByName(b.name);
       if(!c){ c = {id:newId("c"), name:b.name, tel:b.tel||"", first:""}; state.customers.push(c); }
       b.customerId = c.id; if(!c.tel && b.tel) c.tel = b.tel;
@@ -938,7 +967,7 @@ body{font-size:17px}
   $("kDelNo").onclick = function(){ $("kDelConfirm").classList.remove("open") };
   $("kDelYes").onclick = function(){
     var id = kId; state.customers = state.customers.filter(function(c){return c.id!==id});
-    state.bookings.forEach(function(b){ if(b.customerId===id) delete b.customerId; });
+    state.bookings.forEach(function(b){ if(b.customerId===id) b.customerId = "none"; });   // カルテなしの予約として残す
     save(); photoDB("readwrite",function(st){ st.index("c").openCursor(IDBKeyRange.only(id)).onsuccess=function(ev){var cur=ev.target.result;if(cur){cur.delete();cur.continue()}} });
     closeSheets(); renderAll(); toast("カルテを削除しました");
   };
@@ -1104,7 +1133,7 @@ body{font-size:17px}
     var cur = $("yYear").value || String(cy);
     $("yYear").innerHTML = Object.keys(ys).sort().reverse().map(function(y){return '<option value="'+y+'"'+(y===cur?" selected":"")+'>'+y+'年</option>'}).join("");
     if(!$("yMonth").options.length){
-      var o = '<option value="0">1年分（1〜12月）</option>';
+      var o = '<option value="0">1年分</option>';
       for(var i=1;i<=12;i++) o += '<option value="'+i+'">'+i+'月</option>';
       $("yMonth").innerHTML = o;
     }
@@ -1119,7 +1148,7 @@ body{font-size:17px}
       tot.n += list.length; tot.s += s; PAYS.forEach(function(p){tp[p]+=bp[p]});
       rows += '<tr'+(list.length?"":' class="zero"')+'><td>'+m+'月</td><td>'+list.length+'</td><td>'+(s?yen(s):"−")+'</td><td>'+(bp["現金"]?yen(bp["現金"]):"−")+'</td><td>'+((s-bp["現金"])?yen(s-bp["現金"]):"−")+'</td></tr>';
     }
-    $("yTable").innerHTML = '<thead><tr><th>月</th><th>件数</th><th>売上</th><th>現金</th><th>キャッシュレス</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td>合計</td><td>'+tot.n+'</td><td>'+yen(tot.s)+'</td><td>'+yen(tp["現金"])+'</td><td>'+yen(tot.s-tp["現金"])+'</td></tr></tfoot>';
+    $("yTable").innerHTML = '<thead><tr><th>月</th><th>件数</th><th>売上</th><th>現金</th><th>カード等</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td>合計</td><td>'+tot.n+'</td><td>'+yen(tot.s)+'</td><td>'+yen(tp["現金"])+'</td><td>'+yen(tot.s-tp["現金"])+'</td></tr></tfoot>';
     $("yTotal").textContent = yen(tot.s)||"¥0"; $("yCount").textContent = tot.n+"件";
     // 来店済にし忘れ・金額なしのチェック
     var mm = +$("yMonth").value, pre = y+"-"+(mm?pad(mm)+"-":"");
@@ -1130,7 +1159,33 @@ body{font-size:17px}
     if(noPrice) w += '<div class="banner">来店済なのに料金が0円の予約が '+noPrice+'件あります。</div>';
     $("salesWarn").innerHTML = w;
   }
-  function csvCell(v){ v = String(v==null?"":v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+  function csvCell(v){ v = String(v==null?"":v); if(/^[=+\-@\t\r]/.test(v) && !/^-?\d+$/.test(v)) v = "'"+v; return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+  // iPhoneでは共有シート（「"ファイル"に保存」）を優先し、使えなければダウンロード
+  var pendingFile = null;
+  function deliverFile(blob, name, msg){
+    var file = null; try{ file = new File([blob], name, {type: blob.type}); }catch(e){}
+    function download(){
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);
+      toast(msg);
+    }
+    try{
+      if(file && navigator.canShare && navigator.canShare({files:[file]})){
+        navigator.share({files:[file]}).then(function(){ toast(msg); }).catch(function(err){
+          if(err && err.name==="AbortError") return;   // 自分で閉じた
+          pendingFile = {blob:blob, name:name, msg:msg}; showReady();   // 時間切れなどは、もう一度押してもらう
+        });
+        return;
+      }
+    }catch(e){}
+    download();
+  }
+  function showReady(){
+    var inSales = !$("salesView").hidden && !$("setSheet").classList.contains("open");
+    $(inSales ? "readyBox2" : "readyBox").classList.add("open");
+  }
+  $("readyBtn2").onclick = function(){ var f = pendingFile; pendingFile = null; $("readyBox2").classList.remove("open"); if(f) deliverFile(f.blob, f.name, f.msg); };
+  $("readyBtn").onclick = function(){ var f = pendingFile; pendingFile = null; $("readyBox").classList.remove("open"); if(f) deliverFile(f.blob, f.name, f.msg); };
   function exportFreee(){
     var y = +$("yYear").value, m = +$("yMonth").value, f = state.settings.freee, list = salesIn(y,m)
       .sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time)});
@@ -1153,9 +1208,7 @@ body{font-size:17px}
     }
     var name = "freee取引_"+y+(m?"-"+pad(m):"年分")+".csv";
     var blob = new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"});
-    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
-    toast(name+" を書き出しました（"+(lines.length-1)+"行）");
+    deliverFile(blob, name, name+" を書き出しました（"+(lines.length-1)+"行）");
   }
 
   /* ---------- フォーム ---------- */
@@ -1297,7 +1350,8 @@ body{font-size:17px}
     var s = state.settings; $("sOpen").value=s.open; $("sClose").value=s.close; $("sStep").value=String(s.step);
     tmpClosed = s.closed.slice(); renderDowPick();
     $("sMenus").innerHTML = s.menus.map(menuRow).join("");
-    $("sLock").value = String(s.lockMin||3); $("impBox").classList.remove("open");
+    $("sLock").value = String(s.lockMin||3); $("impBox").classList.remove("open"); $("readyBox").classList.remove("open");
+    $("sampleDel").hidden = !hasSamples();
     var f = s.freee; $("sAcct").value=f.acct; $("sTax").value=f.tax; $("sDaily").checked=!!f.daily; $("sName").checked=!!f.withName;
     $("sPays").innerHTML = PAYS.map(function(p){return '<div class="pay-row"><label for="sPay'+p+'">'+p+'</label><input id="sPay'+p+'" data-p="'+p+'" value="'+esc(f.pays[p]||"")+'" placeholder="空欄＝未決済"></div>'}).join("");
     openSheet("setSheet");
@@ -1323,10 +1377,9 @@ body{font-size:17px}
     enc(cryptoKey, JSON.stringify(data)).then(function(o){
     var file = {type:"salon-yoyaku-backup", v:1, salt:vaultMeta.salt, iter:vaultMeta.iter, iv:o.iv, ct:o.ct};
     var blob = new Blob([JSON.stringify(file)],{type:"application/json"});
-    var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-    a.download = "サロン予約アプリ_バックアップ_"+today+".json"; document.body.appendChild(a); a.click();
-    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
-    toast("暗号化して書き出しました（写真"+ph.length+"枚を含む）");
+    // 暗号化に時間がかかるため、準備ができたらボタンを押して保存してもらう（iPhoneの決まりで、ボタン操作が必要）
+    pendingFile = {blob:blob, name:"サロン予約アプリ_バックアップ_"+today+".json", msg:"暗号化して書き出しました（写真"+ph.length+"枚を含む）"};
+    showReady();
     });
   }); };
   var impData = null;
@@ -1403,6 +1456,16 @@ body{font-size:17px}
     save(); closeSheets(); renderAll(); toast("見本を入れました。不要になったら各予約から削除できます");
   }
   $("sampleBtn").onclick = addSamples;
+  function isSample(s){ return /（見本）$/.test(String(s||"")); }
+  function hasSamples(){ return state.bookings.some(function(b){return isSample(b.name)}) || state.todos.some(function(t){return isSample(t.title)}) || state.customers.some(function(c){return isSample(c.name)}); }
+  $("sampleDel").onclick = function(){
+    var ids = state.customers.filter(function(c){return isSample(c.name)}).map(function(c){return c.id});
+    state.bookings = state.bookings.filter(function(b){return !isSample(b.name)});
+    state.todos = state.todos.filter(function(t){return !isSample(t.title)});
+    state.customers = state.customers.filter(function(c){return !isSample(c.name)});
+    ids.forEach(function(id){ photoDB("readwrite",function(st){ st.index("c").openCursor(IDBKeyRange.only(id)).onsuccess=function(ev){var cur=ev.target.result;if(cur){cur.delete();cur.continue()}} }); });
+    save(); closeSheets(); renderAll(); toast("見本のデータを消しました");
+  };
 
   /* ---------- 操作 ---------- */
   var tt; function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){t.classList.remove("show")},2400)}
