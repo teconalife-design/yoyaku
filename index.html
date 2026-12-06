@@ -561,7 +561,7 @@ body.hide-now .shield{display:block}
   }
 
   /* ---------- ロック画面 ---------- */
-  var lkMode = "unlock", weakNow = false;
+  var lkMode = "unlock", weakNow = false, pendingDraft = null;
   function failInfo(){ try{ return JSON.parse(localStorage.getItem(FKEY)||'{"n":0,"until":0}'); }catch(e){ return {n:0,until:0}; } }
   function setFail(f){ try{ localStorage.setItem(FKEY, JSON.stringify(f)); }catch(e){} }
   function lkShow(mode, msg){
@@ -615,7 +615,7 @@ body.hide-now .shield{display:block}
     busy(true);
     deriveKey(pin, v.salt, v.iter).then(function(key){
       return dec(key, v).then(function(txt){
-        state = JSON.parse(txt); normalize(); cryptoKey = key; vaultMeta = {salt:v.salt, iter:v.iter}; setFail({n:0,until:0});
+        state = JSON.parse(txt); pendingDraft = state && state.draft; normalize(); cryptoKey = key; vaultMeta = {salt:v.salt, iter:v.iter}; setFail({n:0,until:0});
         weakNow = !!weakPin(pin);
         return migratePhotos();
       });
@@ -630,9 +630,38 @@ body.hide-now .shield{display:block}
     $("lkPin").value = ""; $("lkPin2").value = ""; busy(false);
     document.body.classList.remove("locked"); $("lock").hidden = true;
     lastAct = Date.now(); renderAll();
+    if(pendingDraft){ var d = pendingDraft; pendingDraft = null; save(); try{ restoreDraft(d); }catch(e){} }   // 戻したら保存済みの下書きは消す
     try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   }
+  // ロックする前に、書きかけの入力を（暗号化して）とっておく
+  var BF=["fName","fTel","fDate","fTime","fDur","fPrice","fStaff","fChem","fMemo"], PF=["pName","pDate","pStart","pEnd","pMemo"],
+      KF=["kName","kKana","kTel","kBirth","kFirst","kAllergy","kCaution","kThick","kAmount","kCurl","kScalp","kPref","kTalk"];
+  function vals(ids){ var o={}; ids.forEach(function(id){ o[id]=$(id).value; }); return o; }
+  function captureDraft(){
+    if($("formSheet").classList.contains("open")) return {t:"b", editId:editId, selCust:selCust, picked:picked.slice(), status:status, pay:pay, durTouched:durTouched, v:vals(BF)};
+    if($("privSheet").classList.contains("open")) return {t:"p", pEdit:pEdit, done:$("pDone").checked, v:vals(PF)};
+    if($("karteSheet").classList.contains("open")) return {t:"k", kId:kId, v:vals(KF)};
+    return null;
+  }
+  function restoreDraft(d){
+    if(!d || typeof d!=="object" || !d.v || typeof d.v!=="object") return;
+    var put = function(ids){ ids.forEach(function(id){ if(d.v[id]!=null) $(id).value = sStr(d.v[id],1000); }); };
+    if(d.t==="b"){
+      var bk = state.bookings.filter(function(x){return x.id===d.editId})[0];
+      openForm(bk||null); put(BF);
+      picked = sArr(d.picked).map(function(m){return sStr(m,40)}).filter(Boolean).slice(0,20);
+      setStatus(sOne(d.status,["booked","done","cancel"],"booked")); setPay(sOne(d.pay,PAYS,"現金")); durTouched = !!d.durTouched;
+      selCust = (d.selCust==="new" || (typeof d.selCust==="string" && custById(d.selCust))) ? d.selCust : null;
+      renderMenuPick(); checkOverlap(); showHistory();
+    } else if(d.t==="p"){
+      openPriv(state.todos.filter(function(x){return x.id===d.pEdit})[0]||null); put(PF); $("pDone").checked=!!d.done; pCheck();
+    } else if(d.t==="k"){
+      openKarte(custById(d.kId) ? d.kId : null); put(KF);
+    } else return;
+    toast("ロック前の入力を戻しました（まだ保存されていません）");
+  }
   function lockNow(){
+    try{ if(cryptoKey){ var d = captureDraft(); if(d){ state.draft = d; save(); } } }catch(e){}
     document.body.classList.add("locked");
     saveChain.then(function(){ location.reload(); }, function(){ location.reload(); });
   }
@@ -767,7 +796,10 @@ body.hide-now .shield{display:block}
   /* ---------- お客様・カルテ ---------- */
   function newId(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
   function custById(id){return state.customers.filter(function(c){return c.id===id})[0]}
-  function custByName(n){return state.customers.filter(function(c){return c.name===n})[0]}
+  // 名前のゆれをそろえる（全角スペース・全角英数字・連続スペースなど）
+  function normName(s){ s = String(s==null?"":s); try{ s = s.normalize("NFKC"); }catch(e){} return s.replace(/\s+/g," ").trim(); }
+  function custsByName(n){ var k = normName(n); return k ? state.customers.filter(function(c){return normName(c.name)===k}) : []; }
+  function custByName(n){ return custsByName(n)[0]; }
   function linkCustomers(){ // 予約とカルテを結びつける（古いデータ用）
     state.bookings.forEach(function(b){
       if(b.customerId && custById(b.customerId)) return;
@@ -790,9 +822,11 @@ body.hide-now .shield{display:block}
     }).map(function(c){var v=visitsOf(c);return {c:c,v:v,last:v[0]?v[0].date:""}})
       .sort(function(a,b){return b.last.localeCompare(a.last) || (a.c.kana||a.c.name).localeCompare(b.c.kana||b.c.name,"ja")});
     if(!list.length){ el.innerHTML = '<p class="hint">'+(q?"該当するお客様はいません。":"まだカルテがありません。予約を登録すると、お客様ごとのカルテが自動でできます。")+'</p>'; return; }
+    var cnt = {}; state.customers.forEach(function(c){ var k=normName(c.name); cnt[k]=(cnt[k]||0)+1; });
     el.innerHTML = list.map(function(x){
       var c=x.c, nx=nextOf(c), bd = c.birth && c.birth.slice(5,7)===mon;
-      var tags = (c.allergy?'<span class="pill warn">アレルギー等あり</span> ':"")+(bd?'<span class="pill booked">今月誕生日</span>':"");
+      var dupTag = cnt[normName(c.name)]>1 ? '<span class="pill warn">同じ名前あり'+(c.tel?' ・ 電話 …'+esc(c.tel.replace(/[^0-9]/g,"").slice(-4)):'')+'</span> ' : "";
+      var tags = dupTag+(c.allergy?'<span class="pill warn">アレルギー等あり</span> ':"")+(bd?'<span class="pill booked">今月誕生日</span>':"");
       return '<button class="cust" data-c="'+esc(c.id)+'"><span class="kana">'+esc(c.kana||"")+'</span><span class="name">'+esc(c.name)+' 様</span>'+
         '<span class="meta">来店 '+x.v.length+'回'+(x.last?" ・ 前回 "+fmtD(x.last):"")+(nx?" ・ 次回 "+fmtD(nx.date)+" "+nx.time:"")+'</span>'+(tags?'<span>'+tags+'</span>':"")+'</button>';
     }).join("");
@@ -822,8 +856,8 @@ body.hide-now .shield{display:block}
   }
   $("kForm").addEventListener("submit",function(e){
     e.preventDefault();
-    var name = $("kName").value.trim(); if(!name){ toast("お名前を入れてください"); return; }
-    var dup = custByName(name); if(dup && dup.id!==kId){ toast("同じ名前のカルテがすでにあります"); return; }
+    var name = normName($("kName").value); if(!name){ toast("お名前を入れてください"); return; }
+    var dupOther = custsByName(name).filter(function(x){return x.id!==kId}).length;
     var c = kId ? custById(kId) : {id:newId("c")};
     var old = c.name;
     c.name=name; c.kana=$("kKana").value.trim(); c.tel=$("kTel").value.trim(); c.birth=$("kBirth").value; c.first=$("kFirst").value;
@@ -831,10 +865,10 @@ body.hide-now .shield{display:block}
     c.scalp=$("kScalp").value.trim(); c.pref=$("kPref").value.trim(); c.talk=$("kTalk").value.trim();
     if(!kId) state.customers.push(c);
     if(old && old!==name) state.bookings.forEach(function(b){ if(b.customerId===c.id) b.name=name; });
-    save(); renderAll(); toast("カルテを保存しました"); openKarte(c.id);
+    save(); renderAll(); toast(dupOther ? "保存しました。同じ名前のお客様が他にもいます。電話番号やふりがなで見分けてください" : "カルテを保存しました"); openKarte(c.id);
   });
   $("kHist").addEventListener("click",function(e){var t=e.target.closest(".hist");if(t){$("karteSheet").classList.remove("open");openForm(state.bookings.filter(function(b){return b.id===t.dataset.id})[0])}});
-  $("kBook").onclick = function(){ var c=custById(kId); $("karteSheet").classList.remove("open"); openForm(null); $("fName").value=c.name; $("fTel").value=c.tel||""; showHistory(); };
+  $("kBook").onclick = function(){ var c=custById(kId); $("karteSheet").classList.remove("open"); openForm(null); $("fName").value=c.name; $("fTel").value=c.tel||""; selCust=c.id; showHistory(); };
   $("kDel").onclick = function(){ $("kDelConfirm").classList.add("open") };
   $("kDelNo").onclick = function(){ $("kDelConfirm").classList.remove("open") };
   $("kDelYes").onclick = function(){
@@ -1093,22 +1127,50 @@ body.hide-now .shield{display:block}
     }
     $("fWarn").innerHTML = msg;
   }
+  var selCust = null;   // 選んだカルテのID / "new"（新しいお客様）/ null（自動）
+  function custLabel(c){
+    var v = visitsOf(c)[0], tel = (c.tel||"").replace(/[^0-9]/g,"");
+    return esc(c.name)+" 様"+(c.kana?"（"+esc(c.kana)+"）":"")+(tel?" ・ 電話 …"+esc(tel.slice(-4)):"")+(v?" ・ 前回 "+fmtD(v.date):" ・ 来店なし");
+  }
+  function linkBtn(id,label){ return '<button type="button" data-pick="'+esc(id)+'" style="border:0;background:none;color:var(--accent);font-weight:700;padding:2px 0;text-decoration:underline;text-align:left">'+label+'</button>'; }
   function showHistory(){
-    var n = $("fName").value.trim(), el = $("fHistory");
+    var n = normName($("fName").value), el = $("fHistory");
     if(!n){ el.style.display="none"; return; }
-    var c = custByName(n);
-    if(!c){ el.style.display="none"; return; }
+    var ms = custsByName(n), c = null;
+    if(selCust && selCust!=="new"){ c = custById(selCust); if(c && normName(c.name)!==n){ c=null; selCust=null; } }
+    if(!c && selCust!=="new" && ms.length===1) c = ms[0];
+    if(!ms.length){ el.style.display="none"; return; }
+    if(selCust==="new"){
+      el.innerHTML = '新しいお客様として登録します。<br>'+linkBtn("auto","登録済みのお客様から選ぶ");
+      el.style.display="block"; return;
+    }
+    if(!c){   // 同じ名前のカルテが複数
+      el.innerHTML = '<b>同じ名前のお客様が'+ms.length+'人います。どなたですか？</b><br>'+ms.map(function(x){return linkBtn(x.id, custLabel(x))}).join("<br>")+'<br>'+linkBtn("new","別のお客様（新しく登録）");
+      el.style.display="block"; return;
+    }
     if(!$("fTel").value && c.tel) $("fTel").value = c.tel;
     var past = visitsOf(c).filter(function(b){return b.id!==editId}), last = past[0], s = "";
     if(c.allergy||c.caution) s += '<div class="alert" style="margin:0 0 6px">注意：'+esc([c.allergy,c.caution].filter(Boolean).join(" / "))+'</div>';
     if(last) s += "前回: "+fmtD(last.date)+" "+esc((last.menus||[]).join("・"))+(last.staff?"（担当 "+esc(last.staff)+"）":"")+(last.chem?"<br>薬剤: "+esc(last.chem):"")+(last.memo?"<br>メモ: "+esc(last.memo):"")+"<br>";
     s += "来店回数: "+past.length+'回 ・ <button type="button" id="toKarte" style="border:0;background:none;color:var(--accent);font-weight:700;padding:0;text-decoration:underline">カルテを開く</button>';
-    el.innerHTML = s; el.style.display="block";
+    s += '<br>'+(ms.length>1 ? linkBtn("auto","同じ名前の別のお客様を選ぶ") : linkBtn("new","同じ名前の別のお客様として登録"));
+    el.innerHTML = s; el.style.display="block"; selCust = c.id;
     $("toKarte").onclick = function(){ openKarte(c.id); };
+  }
+  $("fHistory").addEventListener("click",function(e){
+    var t = e.target.closest("[data-pick]"); if(!t) return;
+    var v = t.dataset.pick; selCust = v==="auto" ? "pick" : v;
+    if(selCust==="pick"){ selCust=null; var ms=custsByName($("fName").value); if(ms.length>1){ showHistoryChooser(ms); return; } }
+    showHistory();
+  });
+  function showHistoryChooser(ms){
+    var el=$("fHistory");
+    el.innerHTML = '<b>どなたですか？</b><br>'+ms.map(function(x){return linkBtn(x.id, custLabel(x))}).join("<br>")+'<br>'+linkBtn("new","別のお客様（新しく登録）");
+    el.style.display="block";
   }
   function setStatus(v){ status=v; Array.prototype.forEach.call($("fStatus").children,function(b){b.setAttribute("aria-pressed",b.dataset.v===v)}) }
   function openForm(b, date, time){
-    editId = b?b.id:null; picked = b?(b.menus||[]).slice():[]; durTouched = !!b;
+    editId = b?b.id:null; picked = b?(b.menus||[]).slice():[]; durTouched = !!b; selCust = b ? (b.customerId||null) : null;
     $("formTitle").textContent = b?"予約を編集":"予約を追加";
     $("fName").value = b?b.name:""; $("fTel").value = b?(b.tel||""):"";
     $("fDate").value = b?b.date:(date||selDate); $("fTime").value = b?b.time:(time||"10:00");
@@ -1116,7 +1178,8 @@ body.hide-now .shield{display:block}
     $("fStaff").value = b?(b.staff||""):""; $("fMemo").value = b?(b.memo||""):""; $("fChem").value = b?(b.chem||""):"";
     setStatus(b?(b.status||"booked"):"booked"); setPay(b?(b.pay||"現金"):"現金");
     $("delBtn").hidden = !b; $("delConfirm").classList.remove("open");
-    $("nameList").innerHTML = state.customers.map(function(c){return '<option value="'+esc(c.name)+'">'}).join("");
+    var un = {}; state.customers.forEach(function(c){ un[c.name]=1; });
+    $("nameList").innerHTML = Object.keys(un).map(function(n){return '<option value="'+esc(n)+'">'}).join("");
     renderMenuPick(); checkOverlap(); showHistory();
     openSheet("formSheet");
   }
@@ -1129,18 +1192,23 @@ body.hide-now .shield{display:block}
   $("fDur").addEventListener("input",function(){durTouched=true;checkOverlap()});
   $("fPrice").addEventListener("input",function(){durTouched=true});
   ["fDate","fTime","fStaff"].forEach(function(id){$(id).addEventListener("input",checkOverlap)});
-  $("fName").addEventListener("change",showHistory);
+  $("fName").addEventListener("change",function(){ if(selCust && selCust!=="new"){ var c=custById(selCust); if(!c || normName(c.name)!==normName($("fName").value)) selCust=null; } else if(selCust==="new") selCust=null; showHistory(); });
   $("fStatus").addEventListener("click",function(e){var t=e.target.closest("button");if(t)setStatus(t.dataset.v)});
   $("form").addEventListener("submit",function(e){
     e.preventDefault();
     var b = {
       id: editId || ("b"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
-      name:$("fName").value.trim(), tel:$("fTel").value.trim(), date:$("fDate").value, time:$("fTime").value,
+      name:normName($("fName").value), tel:$("fTel").value.trim(), date:$("fDate").value, time:$("fTime").value,
       menus:picked.slice(), dur:+$("fDur").value||30, price:+$("fPrice").value||0,
       staff:$("fStaff").value.trim(), status:status, pay:pay, memo:$("fMemo").value.trim(), chem:$("fChem").value.trim()
     };
     if(!b.name||!b.date||!b.time){ toast("お名前・日付・時刻を入れてください"); return; }
-    var c = custByName(b.name);
+    var ms = custsByName(b.name), c = null;
+    if(selCust && selCust!=="new"){ c = custById(selCust); if(c && normName(c.name)!==b.name) c = null; }
+    if(!c && selCust!=="new"){
+      if(ms.length===1) c = ms[0];
+      else if(ms.length>1){ showHistory(); toast("同じ名前のお客様が複数います。どなたか選んでください"); return; }
+    }
     if(!c){ c = {id:newId("c"), name:b.name, tel:b.tel, first:""}; state.customers.push(c); }
     if(b.tel && !c.tel) c.tel = b.tel;
     b.customerId = c.id;
