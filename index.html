@@ -433,7 +433,7 @@ body{font-size:17px}
       <div class="field"><label for="fPrice">料金（円）</label><input id="fPrice" type="number" inputmode="numeric" min="0" step="1"></div>
     </div>
     <div class="warnline" id="fWarn"></div>
-    <div class="field"><label for="fStaff">担当</label><input id="fStaff" placeholder="例: 佐藤"></div>
+    <input id="fStaff" type="hidden">
     <div class="field"><span class="lbl">状態</span>
       <div class="seg" id="fStatus">
         <button type="button" data-v="booked" aria-pressed="true">予約</button>
@@ -866,7 +866,6 @@ body{font-size:17px}
     var act = list.filter(function(b){return b.status!=="cancel"}), ids = {};
     for(var i=0;i<act.length;i++)for(var j=i+1;j<act.length;j++){
       var a=act[i], b=act[j];
-      if(a.staff && b.staff && a.staff!==b.staff) continue;
       var as=toMin(a.time), ae=as+(+a.dur||0), bs=toMin(b.time), be=bs+(+b.dur||0);
       if(as<be && bs<ae){ids[a.id]=1;ids[b.id]=1}
     }
@@ -966,7 +965,7 @@ body{font-size:17px}
     var end = toHM(toMin(b.time)+(+b.dur||0));
     var st = {booked:"予約",done:"来店済",cancel:"キャンセル"}[b.status||"booked"];
     var chips = (b.menus||[]).map(function(m){return '<span class="chip">'+esc(m)+'</span>'}).join("");
-    var meta = [b.staff?"担当 "+esc(b.staff):"", b.tel?esc(b.tel):"", yen(b.price)+(b.price&&b.pay&&b.pay!=="現金"?"（"+esc(b.pay)+"）":"")].filter(Boolean).join(" ・ ");
+    var meta = [b.tel?esc(b.tel):"", yen(b.price)+(b.price&&b.pay&&b.pay!=="現金"?"（"+esc(b.pay)+"）":"")].filter(Boolean).join(" ・ ");
     var stc = sOne(b.status,["booked","done","cancel"],"booked");
     return '<button class="card svc-'+sv.k+' '+stc+(ov[b.id]?" overlap":"")+'" data-id="'+esc(b.id)+'">'+
       '<div class="row1"><span class="time">'+esc(b.time)+'–'+end+'</span>'+(sv.label?'<span class="svc-tag">'+sv.label+'</span>':"")+'<span class="pill '+stc+'">'+st+'</span>'+(ov[b.id]?'<span class="pill warn">時間が重複</span>':"")+'</div>'+
@@ -1030,7 +1029,7 @@ body{font-size:17px}
     $("kHist").innerHTML = all.length ? all.map(function(b){
       var fut = b.status==="booked";
       return '<button class="hist svc-'+svc(b).k+'" data-id="'+esc(b.id)+'"><b>'+fmtD(b.date)+' '+esc(b.time)+(fut?' <span class="pill booked">予約</span>':'')+'</b>'+
-        '<span>'+esc((b.menus||[]).join("・")||"メニュー未入力")+(b.staff?' ・ 担当 '+esc(b.staff):"")+(b.price?' ・ '+yen(b.price):"")+'</span>'+
+        '<span>'+esc((b.menus||[]).join("・")||"メニュー未入力")+(b.price?' ・ '+yen(b.price):"")+'</span>'+
         (b.chem?'<span class="m">薬剤：'+esc(b.chem)+'</span>':"")+(b.memo?'<span class="m">メモ：'+esc(b.memo)+'</span>':"")+'</button>';
     }).join("") : '<p class="hint">まだ記録がありません。</p>';
   }
@@ -1380,12 +1379,11 @@ body{font-size:17px}
     checkOverlap();
   }
   function checkOverlap(){
-    var d=$("fDate").value, t=$("fTime").value, dur=+$("fDur").value||0, staff=$("fStaff").value.trim(), msg="";
+    var d=$("fDate").value, t=$("fTime").value, dur=+$("fDur").value||0, msg="";
     if(d && t){
       var s=toMin(t), e=s+dur;
       var hit = state.bookings.filter(function(b){
         if(b.id===editId||b.date!==d||b.status==="cancel")return false;
-        if(staff && b.staff && staff!==b.staff)return false;
         var bs=toMin(b.time), be=bs+(+b.dur||0); return s<be && bs<e;
       });
       if(hit.length) msg = "⚠ "+hit.map(function(b){return b.time+" "+esc(b.name)+"様"}).join("、")+" と時間が重なっています（保存はできます）";
@@ -1420,7 +1418,7 @@ body{font-size:17px}
     if(!$("fTel").value && c.tel) $("fTel").value = c.tel;
     var past = visitsOf(c).filter(function(b){return b.id!==editId}), last = past[0], s = "";
     if(c.allergy||c.caution) s += '<div class="alert" style="margin:0 0 6px">注意：'+esc([c.allergy,c.caution].filter(Boolean).join(" / "))+'</div>';
-    if(last) s += "前回: "+fmtD(last.date)+" "+esc((last.menus||[]).join("・"))+(last.staff?"（担当 "+esc(last.staff)+"）":"")+(last.chem?"<br>薬剤: "+esc(last.chem):"")+(last.memo?"<br>メモ: "+esc(last.memo):"")+"<br>";
+    if(last) s += "前回: "+fmtD(last.date)+" "+esc((last.menus||[]).join("・"))+(last.chem?"<br>薬剤: "+esc(last.chem):"")+(last.memo?"<br>メモ: "+esc(last.memo):"")+"<br>";
     s += "来店回数: "+past.length+'回 ・ <button type="button" id="toKarte" style="border:0;background:none;color:var(--accent);font-weight:700;padding:0;text-decoration:underline">カルテを開く</button>';
     s += '<br>'+(ms.length>1 ? linkBtn("auto","同じ名前の別のお客様を選ぶ") : linkBtn("new","同じ名前の別のお客様として登録"));
     el.innerHTML = s; el.style.display="block"; selCust = c.id;
@@ -1589,14 +1587,14 @@ body{font-size:17px}
     var d0 = new Date(), base = function(n){var d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+n);return ymd(d)};
     var mk = function(n,date,time,menus,dur,price,staff,memo,tel){return {id:"b"+Math.random().toString(36).slice(2,10),name:n+"（見本）",tel:tel||"",date:date,time:time,menus:menus,dur:dur,price:price,staff:staff,status:"booked",memo:memo||""}};
     state.bookings = state.bookings.concat([
-      mk("山田 花子",base(0),"10:00",["カット","カラー"],150,11000,"佐藤","前回 7トーン アッシュ","090-1111-2222"),
-      mk("鈴木 一郎",base(0),"13:00",["カット"],60,4400,"佐藤","襟足は刈り上げ"),
-      mk("田中 美咲",base(0),"14:30",["サラ","トリートメント"],210,19800,"高橋","前髪は弱め"),
-      mk("高木 さくら",base(1),"11:00",["パーマ"],120,8800,"高橋",""),
-      mk("伊藤 健",base(3),"17:00",["カット","ヘッドスパ"],90,7700,"佐藤","")
+      mk("山田 花子",base(0),"10:00",["カット","カラー"],150,11000,"","前回 7トーン アッシュ","090-1111-2222"),
+      mk("鈴木 一郎",base(0),"13:00",["カット"],60,4400,"","襟足は刈り上げ"),
+      mk("田中 美咲",base(0),"14:30",["サラ","トリートメント"],210,19800,"","前髪は弱め"),
+      mk("高木 さくら",base(1),"11:00",["パーマ"],120,8800,"",""),
+      mk("伊藤 健",base(3),"17:00",["カット","ヘッドスパ"],90,7700,"","")
     ]);
     [[-1,"10:00","カット",60,4400,"現金"],[-1,"14:00","カラー",90,6600,"カード"],[-3,"11:00","パーマ",120,8800,"QR決済"],[-8,"13:00","カット",60,4400,"現金"],[-15,"10:30","サラ",180,16500,"カード"],[-30,"15:00","カット",60,4400,"現金"]].forEach(function(r,i){
-      var x = mk(["山田 花子","中村 葵","加藤 翔","吉田 舞","山本 蓮","佐々木 凛"][i],base(r[0]),r[1],[r[2]],r[3],r[4],"佐藤","");
+      var x = mk(["山田 花子","中村 葵","加藤 翔","吉田 舞","山本 蓮","佐々木 凛"][i],base(r[0]),r[1],[r[2]],r[3],r[4],"","");
       if(i===0){ x.menus=["カラー"]; x.chem="ノンジアミン 7Br 40g + 6% 40g"; } x.status="done"; x.pay=r[5]; state.bookings.push(x);
     });
     [[0,"","","シャンプー・カラー剤を発注（見本）","ディーラーさんに電話"],[0,"18:00","19:00","子どもの迎え（見本）",""],[-2,"","","タオルのクリーニング出し（見本）",""],[2,"12:00","13:00","歯医者（見本）",""]].forEach(function(r){
